@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>blow</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --surface-alt: #f0eee9;
+      --border: #dcd8cf;
+      --text: #1c242b;
+      --muted: #5a6570;
+      --navy: #1b365d;
+      --navy-soft: #e9eef5;
+      --forest: #1f5c3e;
+      --forest-soft: #e8f3ed;
+      --burgundy: #8a2c38;
+      --burgundy-soft: #f9ebed;
+      --amber: #8a5a12;
+      --amber-soft: #fbf3e4;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .num { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .wordmark {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--navy);
+      text-decoration: none;
+    }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+    }
+    .segmented button {
+      border: 0;
+      background: transparent;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .segmented button.active {
+      background: var(--navy);
+      color: #fff;
+    }
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .btn-primary:hover { background: #142a49; }
+    main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 60px; }
+    .search-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .search-row input {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    .fixture-bar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--navy); color: var(--navy); }
+    .banner {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .banner.warn { background: var(--amber-soft); border-color: #e6cf9e; color: #5c3b08; }
+    .banner.danger { background: var(--burgundy-soft); border-color: #e4bcc2; color: #691d27; }
+    .banner.info { background: var(--navy-soft); border-color: #c6d5e8; color: #162e4f; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--navy); }
+    .card h3 { margin: 0 0 8px; font-size: 0.95rem; color: var(--text); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge.navy { background: var(--navy-soft); color: var(--navy); }
+    .badge.green { background: var(--forest-soft); color: var(--forest); }
+    .badge.red { background: var(--burgundy-soft); color: var(--burgundy); }
+    .badge.amber { background: var(--amber-soft); color: var(--amber); }
+    .kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--surface-alt); font-size: 0.9rem; }
+    .kv:last-child { border-bottom: 0; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .summary-strip {
+      background: var(--navy);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+    .summary-strip strong { color: #fff; }
+    .proof-link {
+      display: inline-block;
+      margin-top: 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--navy);
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--surface-alt); }
+    th { color: var(--muted); font-weight: 600; background: var(--surface-alt); }
+    td.num, th.num { text-align: right; }
+    .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-family: var(--mono);
+    }
+    .split-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 10px 0; background: var(--surface-alt); }
+    .split-fresh { background: var(--forest); }
+    .split-ofs { background: var(--burgundy); }
+    .hidden { display: none !important; }
+    .live-results { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .filing-item { padding: 8px 0; border-bottom: 1px solid var(--surface-alt); font-size: 0.86rem; }
+    .filing-item a { color: var(--navy); font-weight: 600; text-decoration: none; }
+    .filing-item a:hover { text-decoration: underline; }
+    @media (max-width: 600px) {
+      .header-inner { padding: 10px 12px; }
+      main { padding: 14px 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <span class="wordmark">blow</span>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="View mode">
+          <button id="btnSimple" class="active" type="button">Simple</button>
+          <button id="btnPro" type="button">Pro</button>
+        </div>
+        <button id="btnImport" class="btn" type="button">Import JSON</button>
+        <button id="btnExport" class="btn" type="button">Export Backup</button>
+        <input id="fileInput" type="file" accept=".json" class="hidden" />
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="search-bar">
+      <div class="search-row">
+        <input id="searchInput" type="text" placeholder="Enter company legal name or CIN (e.g., anjalilabtech or U32112GJ2021PLC122609)" />
+        <button id="btnSearch" class="btn btn-primary" type="button">Search &amp; Research</button>
+      </div>
+      <div class="fixture-bar">
+        <span>Isolated test fixtures:</span>
+        <button class="chip" data-issuer="vayutech" type="button">VayuTech Components Ltd (Fixture)</button>
+        <button class="chip" data-issuer="deccanvolt" type="button">DeccanVolt Precision Systems (Fixture)</button>
+        <button class="chip" data-issuer="anjali" type="button">Anjali Labtech Limited (Unverified Stub)</button>
+      </div>
+      <div id="livePanel" class="live-results hidden"></div>
+    </section>
+
+    <div id="statusBanner" class="banner info hidden"></div>
+    <div id="summaryStrip" class="summary-strip"></div>
+
+    <!-- SIMPLE MODE -->
+    <section id="simpleView">
+      <div class="grid-2">
+        <article class="card" id="card1"></article>
+        <article class="card" id="card2"></article>
+        <article class="card" id="card3"></article>
+        <article class="card" id="card4"></article>
+      </div>
+    </section>
+
+    <!-- PRO MODE -->
+    <section id="proView" class="hidden">
+      <div class="card" style="margin-bottom:16px;" id="proOverview"></div>
+      <div class="card" style="margin-bottom:16px;" id="proFinancials"></div>
+      <div class="card" style="margin-bottom:16px;" id="proRisks"></div>
+      <div class="card" style="margin-bottom:16px;" id="proSimulator"></div>
+      <div class="card" id="proDiagnostics"></div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. EXACT DECIMAL HELPERS (ROUND_HALF_UP) & INDIAN FORMATTING
+    // =========================================================================
+    function roundHalfUp(val, decimals = 2) {
+      if (!Number.isFinite(val)) return NaN;
+      const factor = Math.pow(10, decimals);
+      const sign = val < 0 ? -1 : 1;
+      return sign * Math.floor(Math.abs(val) * factor + 0.5 + 1e-12) / factor;
+    }
+
+    function fmtINR(val, decimals = 2) {
+      if (val === null || val === undefined || !Number.isFinite(val)) return "N/A";
+      const r = roundHalfUp(val, decimals);
+      const sign = r < 0 ? "-" : "";
+      const abs = Math.abs(r).toFixed(decimals);
+      const [intPart, decPart] = abs.split(".");
+      const last3 = intPart.slice(-3);
+      const other = intPart.slice(0, -3);
+      const grouped = other ? other.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + last3 : last3;
+      return decimals > 0 ? `${sign}₹${grouped}.${decPart}` : `${sign}₹${grouped}`;
+    }
+
+    function fmtPct(val) {
+      if (val === null || val === undefined || !Number.isFinite(val)) return "N/A";
+      return `${roundHalfUp(val, 2).toFixed(2)}%`;
+    }
+
+    // =========================================================================
+    // 2. ISOLATED FIXTURES & UNVERIFIED STUB
+    // =========================================================================
+    const DATASET = {
+      vayutech: {
+        id: "vayutech",
+        isFixture: true,
+        legalName: "VayuTech Components Ltd",
+        cin: "FIXTURE-VAYUTECH-M1",
+        segment: "Mainboard",
+        stage: "Closed / Acceptance Fixture",
+        priceBand: "₹190–₹200",
+        finalPrice: 200,
+        lotSize: 75,
+        totalIssueCr: 500,
+        freshIssueCr: 100,
+        ofsCr: 400,
+        defaultInputs: { lotsApplied: 2, lotsAllotted: 2, targetPct: 25, budgetMode: "fixed", budgetValue: 3000, gapPct: 30, taxRate: 0 },
+        financials: [
+          { period: "FY24", revenueCr: 200, ebitdaCr: 30, patCr: 15, ocfCr: 14, receivablesCr: 30 },
+          { period: "FY25", revenueCr: 260, ebitdaCr: 42, patCr: 22, ocfCr: 16, receivablesCr: 45 },
+          { period: "FY26", revenueCr: 310, ebitdaCr: 68, patCr: 48, ocfCr: -6, receivablesCr: 115 }
+        ],
+        notes: {
+          exceptionalIncomeCr: 18,
+          exceptionalLabel: "FY26 exceptional land-sale income (₹18 crore = 37.50% of PAT). Adjusted PAT withheld until tax/accounting effects are established.",
+          relatedPartyCr: 25,
+          relatedPartyLabel: "FY26 promoter-linked lease of ₹25 crore."
+        }
+      },
+      deccanvolt: {
+        id: "deccanvolt",
+        isFixture: true,
+        legalName: "DeccanVolt Precision Systems Limited",
+        cin: "FIXTURE-DECCANVOLT-M5",
+        segment: "Mainboard",
+        stage: "Acceptance Fixture",
+        priceBand: "₹370",
+        finalPrice: 370,
+        lotSize: 40,
+        totalIssueCr: 800,
+        freshIssueCr: 240,
+        ofsCr: 560,
+        defaultInputs: { lotsApplied: 4, lotsAllotted: 4, targetPct: 40, budgetMode: "fixed", budgetValue: 2000, gapPct: 20, taxRate: 20.8 },
+        financials: [
+          { period: "FY25", revenueCr: 500, ebitdaCr: null, patCr: 48, ocfCr: 41, receivablesCr: 80, relatedPurchasesCr: 22 },
+          { period: "FY26", revenueCr: 580, ebitdaCr: null, patCr: 96, ocfCr: -12, receivablesCr: 192, relatedPurchasesCr: 66 }
+        ],
+        notes: {
+          exceptionalIncomeCr: 20,
+          exceptionalLabel: "FY26 other income includes ₹20 crore (₹2,000 lakh) pre-tax insurance claim. Adjusted PAT unavailable.",
+          relatedPartyCr: 66,
+          relatedPartyLabel: "Related-party purchases rose 200.00% from ₹22 crore to ₹66 crore."
+        }
+      },
+      anjali: {
+        id: "anjali",
+        isFixture: false,
+        legalName: "Anjali Labtech Limited",
+        cin: "U32112GJ2021PLC122609",
+        segment: "Mainboard (Unverified local stub)",
+        stage: "Awaiting verified RHP import",
+        priceBand: "Unverified locally",
+        finalPrice: null,
+        lotSize: null,
+        totalIssueCr: null,
+        freshIssueCr: null,
+        ofsCr: null,
+        defaultInputs: { lotsApplied: 1, lotsAllotted: 1, targetPct: 25, budgetMode: "fixed", budgetValue: 3000, gapPct: 20, taxRate: 0 },
+        financials: [],
+        notes: {}
+      }
+    };
+
+    // =========================================================================
+    // 3. SINGLE AUTHORITATIVE FINANCIAL ENGINE (SHARED BY SIMPLE & PRO)
+    // =========================================================================
+    let engineCallCount = 0;
+    let currentSnapshot = null;
+
+    function computeSnapshot(issuer, inputs) {
+      engineCallCount += 1;
+      const fin = issuer.financials || [];
+      const latest = fin[fin.length - 1] || null;
+      const prev = fin.length >= 2 ? fin[fin.length - 2] : null;
+
+      const freshPct = issuer.totalIssueCr ? roundHalfUp((issuer.freshIssueCr / issuer.totalIssueCr) * 100, 2) : null;
+      const ofsPct = issuer.totalIssueCr ? roundHalfUp((issuer.ofsCr / issuer.totalIssueCr) * 100, 2) : null;
+      const oneLotCost = issuer.finalPrice && issuer.lotSize ? issuer.finalPrice * issuer.lotSize : null;
+
+      const revGrowth = latest && prev && prev.revenueCr > 0 ? roundHalfUp(((latest.revenueCr - prev.revenueCr) / prev.revenueCr) * 100, 2) : null;
+      const patGrowth = latest && prev && prev.patCr > 0 ? roundHalfUp(((latest.patCr - prev.patCr) / prev.patCr) * 100, 2) : null;
+      const recGrowth = latest && prev && prev.receivablesCr > 0 ? roundHalfUp(((latest.receivablesCr - prev.receivablesCr) / prev.receivablesCr) * 100, 2) : null;
+      const ebitdaMargin = latest && latest.ebitdaCr !== null && latest.revenueCr > 0 ? roundHalfUp((latest.ebitdaCr / latest.revenueCr) * 100, 2) : null;
+      const ocfToPat = latest && latest.patCr > 0 ? roundHalfUp(latest.ocfCr / latest.patCr, 3) : null;
+
+      const flags = [];
+      if (latest && latest.patCr > 0 && latest.ocfCr < 0) {
+        flags.push({ severity: "High", title: "Earnings quality divergence", detail: `Positive PAT (${fmtINR(latest.patCr)} cr) with negative OCF (${fmtINR(latest.ocfCr)} cr; OCF/PAT = ${ocfToPat}).` });
+      }
+      if (recGrowth !== null && revGrowth !== null && recGrowth > revGrowth * 2) {
+        flags.push({ severity: "High", title: "Receivables acceleration", detail: `Receivables grew ${fmtPct(recGrowth)} vs revenue growth ${fmtPct(revGrowth)}.` });
+      }
+      if (issuer.notes && issuer.notes.exceptionalIncomeCr) {
+        flags.push({ severity: "High", title: "Exceptional / non-operating income", detail: issuer.notes.exceptionalLabel });
+      }
+      if (issuer.notes && issuer.notes.relatedPartyCr) {
+        flags.push({ severity: "Medium", title: "Related-party exposure", detail: issuer.notes.relatedPartyLabel });
+      }
+      if (ofsPct !== null && ofsPct >= 60) {
+        flags.push({ severity: "Medium", title: "High Offer for Sale (OFS)", detail: `${fmtPct(ofsPct)} of total issue proceeds go to selling shareholders rather than the company.` });
+      }
+
+      // Position & Exit Math
+      let pos = null;
+      if (issuer.finalPrice && issuer.lotSize) {
+        const entry = issuer.finalPrice;
+        const sharesApplied = inputs.lotsApplied * issuer.lotSize;
+        const shares = inputs.lotsAllotted * issuer.lotSize;
+        const blocked = sharesApplied * entry;
+        const invested = shares * entry;
+        const expectedUnblock = Math.max(0, blocked - invested);
+        const targetPrice = roundHalfUp(entry * (1 + inputs.targetPct / 100), 2);
+        const targetProfit = shares > 0 ? roundHalfUp(shares * (targetPrice - entry), 2) : 0;
+
+        const budget = inputs.budgetMode === "pct"
+          ? roundHalfUp(invested * (inputs.budgetValue / 100), 2)
+          : inputs.budgetValue;
+
+        const lossRef = shares > 0 ? Math.max(0, roundHalfUp(entry - (budget / shares), 2)) : null;
+        const gapPrice = roundHalfUp(entry * (1 - inputs.gapPct / 100), 2);
+        const gapLoss = shares > 0 ? roundHalfUp(shares * (entry - gapPrice), 2) : 0;
+        const oneLotGapLoss = roundHalfUp(issuer.lotSize * (entry - gapPrice), 2);
+        const overBudget = shares > 0 ? Math.max(0, roundHalfUp(gapLoss - budget, 2)) : 0;
+        const rr = shares > 0 && budget > 0 ? roundHalfUp(targetProfit / budget, 2) : null;
+
+        const estTax = inputs.taxRate > 0 && targetProfit > 0 ? roundHalfUp(targetProfit * (inputs.taxRate / 100), 2) : null;
+        const netProfit = estTax !== null ? roundHalfUp(targetProfit - estTax, 2) : null;
+
+        pos = {
+          entry, sharesApplied, shares, blocked, invested, expectedUnblock,
+          targetPrice, targetProfit, budget, lossRef, gapPrice, gapLoss,
+          oneLotGapLoss, overBudget, rr, estTax, netProfit,
+          evenOneLotExceeds: oneLotGapLoss > budget
+        };
+      }
+
+      const assessment = !issuer.finalPrice
+        ? "Information missing"
+        : pos && pos.overBudget > 0
+        ? "Loss limit exceeded"
+        : flags.some((f) => f.severity === "High")
+        ? "Needs review"
+        : "Factual review ready";
+
+      return {
+        snapshotId: `${issuer.id}-${engineCallCount}`,
+        computedAt: new Date().toISOString(),
+        issuer,
+        inputs: { ...inputs },
+        freshPct, ofsPct, oneLotCost,
+        revGrowth, patGrowth, recGrowth, ebitdaMargin, ocfToPat,
+        flags, pos, assessment
+      };
+    }
+
+    // =========================================================================
+    // 4. STATE & PERSISTENCE
+    // =========================================================================
+    const state = {
+      mode: localStorage.getItem("blow_mode") || "simple",
+      issuerId: localStorage.getItem("blow_issuer") || "vayutech",
+      inputs: null,
+      liveResearch: null
+    };
+
+    function loadIssuer(id) {
+      const issuer = DATASET[id] || DATASET.vayutech;
+      state.issuerId = issuer.id;
+      state.inputs = { ...issuer.defaultInputs };
+      localStorage.setItem("blow_issuer", issuer.id);
+      currentSnapshot = computeSnapshot(issuer, state.inputs);
+      render();
+    }
+
+    // =========================================================================
+    // 5. LIVE SERVERLESS RESEARCH (/api/research)
+    // =========================================================================
+    async function runLiveResearch(query) {
+      const panel = document.getElementById("livePanel");
+      panel.classList.remove("hidden");
+      panel.innerHTML = `<p class="muted">Querying official SEBI / NSE endpoints via <code>/api/research</code> for "<strong>${escapeHtml(query)}</strong>"...</p>`;
+
+      if (location.protocol === "file:") {
+        panel.innerHTML = `<div class="banner warn" style="margin:0;">Running locally via <code>file://</code>. Deploy this folder to Vercel to activate <code>/api/research</code> for live SEBI/NSE lookup.</div>`;
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/research?q=${encodeURIComponent(query)}`);
+        if (!res.ok) {
+          panel.innerHTML = `<div class="banner danger" style="margin:0;">Connector returned HTTP ${res.status}. Verify <code>api/research.js</code> is deployed on Vercel.</div>`;
+          return;
+        }
+        const data = await res.json();
+        state.liveResearch = data;
+
+        const sourceRows = (data.sources || []).map((s) => `
+          <tr>
+            <td><strong>${escapeHtml(s.name)}</strong></td>
+            <td><span class="badge ${s.status === "Verified" ? "green" : s.status === "Partial" ? "amber" : "red"}">${escapeHtml(s.status)}</span></td>
+            <td class="num">${s.scannedCount}</td>
+            <td class="num">${s.matchCount}</td>
+            <td class="muted">${escapeHtml(s.note || "")}</td>
+          </tr>
+        `).join("");
+
+        const matchList = (data.matches || []).length > 0
+          ? data.matches.map((m) => `
+              <div class="filing-item">
+                <span class="badge navy">${escapeHtml(m.stage || m.source)}</span>
+                <a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.title)}</a>
+                <span class="muted"> — ${escapeHtml(m.publishedDate || "Date not listed")} (${escapeHtml(m.source)})</span>
+              </div>
+            `).join("")
+          : `<p class="muted">No matching filings found in the ${data.totalScanned} scanned records. ${escapeHtml(data.disclaimer || "")}</p>`;
+
+        panel.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>Live Official Research Activity (${data.durationMs} ms)</strong>
+            <span class="muted">Retrieved ${new Date(data.retrievedAtUtc).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</span>
+          </div>
+          <table style="margin-bottom:12px;">
+            <thead><tr><th>Source</th><th>Status</th><th class="num">Scanned</th><th class="num">Matches</th><th>Details</th></tr></thead>
+            <tbody>${sourceRows}</tbody>
+          </table>
+          <div><strong>Discovered Official Filings (${data.matchCount}):</strong>${matchList}</div>
+        `;
+      } catch (err) {
+        panel.innerHTML = `<div class="banner danger" style="margin:0;">Network error contacting <code>/api/research</code>: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // =========================================================================
+    // 6. RENDERING (PURE DISPLAY ADAPTERS — ZERO ARITHMETIC)
+    // =========================================================================
+    function render() {
+      const snap = currentSnapshot;
+      const { issuer, pos } = snap;
+
+      document.getElementById("btnSimple").classList.toggle("active", state.mode === "simple");
+      document.getElementById("btnPro").classList.toggle("active", state.mode === "pro");
+      document.getElementById("simpleView").classList.toggle("hidden", state.mode !== "simple");
+      document.getElementById("proView").classList.toggle("hidden", state.mode !== "pro");
+
+      const banner = document.getElementById("statusBanner");
+      if (issuer.isFixture) {
+        banner.className = "banner warn";
+        banner.textContent = `Isolated Test Fixture: ${issuer.legalName} is fictional and used only to verify financial arithmetic. Forecasts remain disabled.`;
+        banner.classList.remove("hidden");
+      } else if (!issuer.finalPrice) {
+        banner.className = "banner info";
+        banner.textContent = `Unverified Stub: ${issuer.legalName} (${issuer.cin}) has no locally verified RHP financials yet. Use Search & Research above or Import JSON.`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      document.getElementById("summaryStrip").innerHTML = `
+        <div><strong>${escapeHtml(issuer.legalName)}</strong> · <span style="opacity:.85">${escapeHtml(snap.assessment)}</span></div>
+        <div class="num">${pos ? `Committed: ${fmtINR(pos.invested, 0)} · Target: +${fmtINR(pos.targetProfit, 0)} · Gap Loss: -${fmtINR(pos.gapLoss, 0)}` : "Awaiting verified issue terms"}</div>
+      `;
+
+      renderSimple(snap);
+      renderPro(snap);
+    }
+
+    function renderSimple(snap) {
+      const { issuer, pos } = snap;
+
+      // Card 1: What should I know first?
+      document.getElementById("card1").innerHTML = `
+        <h2>1. What should I know first?</h2>
+        <div style="margin-bottom:8px;">
+          <span class="badge ${snap.assessment === "Loss limit exceeded" ? "red" : snap.assessment === "Needs review" ? "amber" : "navy"}">${escapeHtml(snap.assessment)}</span>
+          <span class="badge navy">${escapeHtml(issuer.segment)}</span>
+        </div>
+        <div class="kv"><span>Price / Lot</span><span class="num">${issuer.finalPrice ? `${fmtINR(issuer.finalPrice, 0)} × ${issuer.lotSize} shares` : "Missing"}</span></div>
+        <div class="kv"><span>Minimum 1-Lot Outlay</span><span class="num">${snap.oneLotCost ? fmtINR(snap.oneLotCost, 0) : "Missing"}</span></div>
+        <div class="kv"><span>Material Risk Flags</span><span class="num">${snap.flags.length} flagged</span></div>
+        <p class="muted" style="margin-top:8px;">No verified odds yet — showing deterministic scenarios only. Recommendations remain disabled.</p>
+        <button class="proof-link" onclick="jumpToPro('proRisks')">See full math &amp; proof →</button>
+      `;
+
+      // Card 2: Where does the money go?
+      document.getElementById("card2").innerHTML = `
+        <h2>2. Where does the money go?</h2>
+        ${snap.freshPct !== null ? `
+          <div class="kv"><span>Total Issue Size</span><span class="num">${fmtINR(issuer.totalIssueCr, 0)} cr</span></div>
+          <div class="split-bar">
+            <div class="split-fresh" style="width:${snap.freshPct}%"></div>
+            <div class="split-ofs" style="width:${snap.ofsPct}%"></div>
+          </div>
+          <div class="kv"><span>Fresh Issue (to company before expenses)</span><span class="num">${fmtINR(issuer.freshIssueCr, 0)} cr (${fmtPct(snap.freshPct)})</span></div>
+          <div class="kv"><span>Offer for Sale (to selling shareholders)</span><span class="num">${fmtINR(issuer.ofsCr, 0)} cr (${fmtPct(snap.ofsPct)})</span></div>
+          <p class="muted" style="margin-top:8px;">Out of every ₹100, ₹${snap.freshPct.toFixed(0)} goes to the company before issue expenses and ₹${snap.ofsPct.toFixed(0)} goes to selling shareholders.</p>
+        ` : `<p class="muted">Issue split unavailable. No guessed chart shown.</p>`}
+        <button class="proof-link" onclick="jumpToPro('proOverview')">See full math &amp; proof →</button>
+      `;
+
+      // Card 3: What could I gain or lose?
+      document.getElementById("card3").innerHTML = `
+        <h2>3. What could I gain or lose?</h2>
+        ${pos ? `
+          <div class="input-grid">
+            <div class="field"><label>Lots Applied</label><input type="number" min="1" value="${snap.inputs.lotsApplied}" onchange="updateInput('lotsApplied', Number(this.value))" /></div>
+            <div class="field"><label>Lots Allotted</label><input type="number" min="0" max="${snap.inputs.lotsApplied}" value="${snap.inputs.lotsAllotted}" onchange="updateInput('lotsAllotted', Number(this.value))" /></div>
+            <div class="field"><label>Gross Target (%)</label><input type="number" min="1" value="${snap.inputs.targetPct}" onchange="updateInput('targetPct', Number(this.value))" /></div>
+            <div class="field"><label>Loss Budget (₹)</label><input type="number" min="0" value="${snap.inputs.budgetValue}" onchange="updateInput('budgetValue', Number(this.value))" /></div>
+          </div>
+          <div class="kv"><span>Invested (${pos.shares} shares)</span><span class="num">${fmtINR(pos.invested, 0)}</span></div>
+          <div class="kv"><span>Gross Target Profit (at ${fmtINR(pos.targetPrice)})</span><span class="num" style="color:var(--forest)">+${fmtINR(pos.targetProfit, 0)}</span></div>
+          <div class="kv"><span>Gap Stress Loss (-${snap.inputs.gapPct}% to ${fmtINR(pos.gapPrice)})</span><span class="num" style="color:var(--burgundy)">-${fmtINR(pos.gapLoss, 0)}</span></div>
+          ${pos.overBudget > 0 ? `<div class="banner danger" style="margin:8px 0 0;padding:8px 10px;">Gap loss exceeds your ₹${pos.budget.toLocaleString("en-IN")} budget by ${fmtINR(pos.overBudget, 0)}.${pos.evenOneLotExceeds ? " Even one lot exceeds your selected loss limit." : ""}</div>` : ""}
+        ` : `<p class="muted">Import verified price and lot size to model gain/loss scenarios.</p>`}
+        <button class="proof-link" onclick="jumpToPro('proSimulator')">See full math &amp; proof →</button>
+      `;
+
+      // Card 4: When should I reassess?
+      document.getElementById("card4").innerHTML = `
+        <h2>4. When should I reassess?</h2>
+        ${pos && pos.shares > 0 ? `
+          <div class="kv"><span>Gross Target Level</span><span class="num">${fmtINR(pos.targetPrice)} (+${snap.inputs.targetPct}%)</span></div>
+          <div class="kv"><span>Entry Price</span><span class="num">${fmtINR(pos.entry)}</span></div>
+          <div class="kv"><span>Downside Loss Reference</span><span class="num">${fmtINR(pos.lossRef)}</span></div>
+          <div class="kv"><span>Named Gap Stress Level</span><span class="num">${fmtINR(pos.gapPrice)} (-${snap.inputs.gapPct}%)</span></div>
+          <p class="muted" style="margin-top:8px;">Stop/reference levels are not guaranteed fills; opening gaps can bypass your loss reference.</p>
+        ` : `<p class="muted">Confirmed zero allotment or missing price disables active exit levels.</p>`}
+        <button class="proof-link" onclick="jumpToPro('proSimulator')">See full math &amp; proof →</button>
+      `;
+    }
+
+    function renderPro(snap) {
+      const { issuer, pos } = snap;
+      document.getElementById("proOverview").innerHTML = `
+        <h2>1. Issue Overview &amp; Structure</h2>
+        <div class="kv"><span>Legal Name</span><strong>${escapeHtml(issuer.legalName)}</strong></div>
+        <div class="kv"><span>CIN</span><span class="num">${escapeHtml(issuer.cin)}</span></div>
+        <div class="kv"><span>Price Band / Final Price</span><span class="num">${escapeHtml(issuer.priceBand)} / ${issuer.finalPrice ? fmtINR(issuer.finalPrice, 0) : "N/A"}</span></div>
+        <div class="kv"><span>Fresh / OFS Split</span><span class="num">${snap.freshPct !== null ? `${fmtPct(snap.freshPct)} Fresh / ${fmtPct(snap.ofsPct)} OFS` : "N/A"}</span></div>
+      `;
+
+      const finRows = (issuer.financials || []).map((r) => `
+        <tr>
+          <td><strong>${r.period}</strong></td>
+          <td class="num">${fmtINR(r.revenueCr, 2)}</td>
+          <td class="num">${r.ebitdaCr !== null ? fmtINR(r.ebitdaCr, 2) : "N/A"}</td>
+          <td class="num">${fmtINR(r.patCr, 2)}</td>
+          <td class="num">${fmtINR(r.ocfCr, 2)}</td>
+          <td class="num">${fmtINR(r.receivablesCr, 2)}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("proFinancials").innerHTML = `
+        <h2>2. Financial Statements &amp; Derived Ratios (₹ Crore)</h2>
+        ${finRows ? `
+          <table>
+            <thead><tr><th>Period</th><th class="num">Revenue</th><th class="num">EBITDA</th><th class="num">PAT</th><th class="num">OCF</th><th class="num">Receivables</th></tr></thead>
+            <tbody>${finRows}</tbody>
+          </table>
+          <div style="margin-top:12px;">
+            <div class="kv"><span>Latest YoY Revenue Growth</span><span class="num">${fmtPct(snap.revGrowth)}</span></div>
+            <div class="kv"><span>Latest YoY PAT Growth</span><span class="num">${fmtPct(snap.patGrowth)}</span></div>
+            <div class="kv"><span>Latest YoY Receivables Growth</span><span class="num">${fmtPct(snap.recGrowth)}</span></div>
+            <div class="kv"><span>Latest EBITDA Margin</span><span class="num">${fmtPct(snap.ebitdaMargin)}</span></div>
+            <div class="kv"><span>Latest OCF / PAT</span><span class="num">${snap.ocfToPat !== null ? snap.ocfToPat : "N/A"}</span></div>
+          </div>
+        ` : `<p class="muted">No verified financial statements loaded for this issuer.</p>`}
+      `;
+
+      document.getElementById("proRisks").innerHTML = `
+        <h2>3. Forensic &amp; Risk Flags (${snap.flags.length})</h2>
+        ${snap.flags.length ? snap.flags.map((f) => `
+          <div style="padding:8px 0;border-bottom:1px solid var(--surface-alt);">
+            <span class="badge ${f.severity === "High" ? "red" : "amber"}">${f.severity}</span>
+            <strong> ${escapeHtml(f.title)}</strong>
+            <div class="muted">${escapeHtml(f.detail)}</div>
+          </div>
+        `).join("") : `<p class="muted">No risk flags computed (insufficient verified statements).</p>`}
+      `;
+
+      document.getElementById("proSimulator").innerHTML = `
+        <h2>4. Position, Exit &amp; Conditional Tax Breakdown</h2>
+        ${pos ? `
+          <div class="kv"><span>Blocked Funds (${pos.sharesApplied} shares)</span><span class="num">${fmtINR(pos.blocked, 0)}</span></div>
+          <div class="kv"><span>Invested (${pos.shares} shares) / Expected Unblock</span><span class="num">${fmtINR(pos.invested, 0)} / ${fmtINR(pos.expectedUnblock, 0)}</span></div>
+          <div class="kv"><span>Gross Target Profit (at ${fmtINR(pos.targetPrice)})</span><span class="num">${fmtINR(pos.targetProfit)}</span></div>
+          <div class="kv"><span>Downside Reference / Reward:Risk</span><span class="num">${fmtINR(pos.lossRef)} / ${pos.rr !== null ? pos.rr.toFixed(2) : "N/A"}</span></div>
+          <div class="kv"><span>Gap Loss at ${fmtINR(pos.gapPrice)} / Over Budget</span><span class="num">${fmtINR(pos.gapLoss)} / ${fmtINR(pos.overBudget)}</span></div>
+          <div class="kv"><span>Conditional Tax (${snap.inputs.taxRate}% effective) / Net Profit</span><span class="num">${pos.estTax !== null ? `${fmtINR(pos.estTax)} / ${fmtINR(pos.netProfit)}` : "Withheld (tax rate 0% or not supplied)"}</span></div>
+        ` : `<p class="muted">Position simulator unavailable without verified price &amp; lot size.</p>`}
+      `;
+
+      document.getElementById("proDiagnostics").innerHTML = `
+        <h2>5. Engine Diagnostics &amp; Cross-Mode Parity</h2>
+        <div class="kv"><span>Authoritative Snapshot ID</span><span class="num">${snap.snapshotId}</span></div>
+        <div class="kv"><span>Engine Call Count (stays flat on Simple ↔ Pro toggle)</span><span class="num">${engineCallCount}</span></div>
+        <div class="kv"><span>Computed At (UTC)</span><span class="num">${snap.computedAt}</span></div>
+      `;
+    }
+
+    function updateInput(key, val) {
+      if (!Number.isFinite(val) || val < 0) return;
+      state.inputs[key] = val;
+      if (key === "lotsApplied" && state.inputs.lotsAllotted > val) {
+        state.inputs.lotsAllotted = val;
+      }
+      currentSnapshot = computeSnapshot(DATASET[state.issuerId], state.inputs);
+      render();
+    }
+
+    function jumpToPro(sectionId) {
+      state.mode = "pro";
+      localStorage.setItem("blow_mode", "pro");
+      render();
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // Event bindings
+    document.getElementById("btnSimple").onclick = () => { state.mode = "simple"; localStorage.setItem("blow_mode", "simple"); render(); };
+    document.getElementById("btnPro").onclick = () => { state.mode = "pro"; localStorage.setItem("blow_mode", "pro"); render(); };
+
+    document.querySelectorAll(".chip").forEach((btn) => {
+      btn.onclick = () => loadIssuer(btn.dataset.issuer);
+    });
+
+    document.getElementById("btnSearch").onclick = () => {
+      const q = document.getElementById("searchInput").value.trim();
+      if (!q) return;
+      const lower = q.toLowerCase();
+      if (lower.includes("vayu")) loadIssuer("vayutech");
+      else if (lower.includes("deccan")) loadIssuer("deccanvolt");
+      else if (lower.includes("anjali") || lower.includes("u32112gj2021plc122609")) loadIssuer("anjali");
+      runLiveResearch(q);
+    };
+
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("btnSearch").click();
+    });
+
+    document.getElementById("btnExport").onclick = () => {
+      const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), snapshot: currentSnapshot }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `blow-backup-${state.issuerId}.json`;
+      a.click();
+    };
+
+    document.getElementById("btnImport").onclick = () => document.getElementById("fileInput").click();
+    document.getElementById("fileInput").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const importedIssuer = parsed.issuer || (parsed.snapshot && parsed.snapshot.issuer) || parsed;
+          if (!importedIssuer.legalName) throw new Error("Missing legalName");
+          const id = importedIssuer.id || `imported_${Date.now()}`;
+          DATASET[id] = {
+            defaultInputs: { lotsApplied: 1, lotsAllotted: 1, targetPct: 25, budgetMode: "fixed", budgetValue: 3000, gapPct: 20, taxRate: 0 },
+            financials: [],
+            notes: {},
+            ...importedIssuer,
+            id
+          };
+          loadIssuer(id);
+        } catch (err) {
+          alert("Invalid JSON backup: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    // Boot
+    loadIssuer(state.issuerId);
+  </script>
+</body>
+</html>
