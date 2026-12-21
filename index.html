@@ -1,180 +1,50 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>blow — Step 1: Search</title>
-  <style>
-    :root {
-      --bg: #f7f6f3;
-      --surface: #ffffff;
-      --border: #ddd9d0;
-      --text: #1c242b;
-      --muted: #5a6570;
-      --navy: #1b365d;
-      --navy-soft: #e9eef5;
-      --green: #1f5c3e;
-      --green-soft: #e8f3ed;
-      --amber: #8a5a12;
-      --amber-soft: #fbf3e4;
-      --red: #8a2c38;
-      --red-soft: #f9ebed;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.5; }
-    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 16px; }
-    .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
-    .brand { font-size: 1.35rem; font-weight: 700; color: var(--navy); letter-spacing: -0.02em; }
-    .sub { font-size: 0.82rem; color: var(--muted); margin-left: 8px; }
-    main { padding: 20px 0 60px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
-    .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input[type="text"] { flex: 1; min-width: 210px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.96rem; }
-    .btn { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text); }
-    .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
-    .btn-primary:hover { background: #142a49; }
-    .meta-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 0.84rem; color: var(--muted); }
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
-    .step-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: #faf9f6; }
-    .step-title { font-weight: 700; font-size: 0.86rem; color: var(--navy); display: flex; justify-content: space-between; align-items: center; }
-    .step-detail { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
-    .badge.green { background: var(--green-soft); color: var(--green); }
-    .badge.amber { background: var(--amber-soft); color: var(--amber); }
-    .badge.red { background: var(--red-soft); color: var(--red); }
-    .badge.navy { background: var(--navy-soft); color: var(--navy); }
-    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f0eee9; font-size: 0.92rem; }
-    .kv:last-child { border-bottom: 0; }
-    a { color: var(--navy); font-weight: 600; }
-    .hidden { display: none; }
-    .alert { padding: 12px 14px; border-radius: 8px; background: var(--red-soft); color: var(--red); border: 1px solid #e4bcc2; font-size: 0.9rem; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="wrap">
-      <span class="brand">blow</span>
-      <span class="sub">Step 1 of 5: Search &amp; Source Pipeline</span>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <div class="card">
-      <div class="search-row">
-        <input id="qInput" type="text" placeholder="Type company name or CIN (e.g., APPL Containers)" />
-        <button id="btnSearch" class="btn btn-primary" type="button">Search</button>
-      </div>
-      <div id="checkedBar" class="meta-row hidden">
-        <span id="checkedText">Checked just now</span>
-        <button id="btnRefresh" class="btn" style="padding:5px 10px;font-size:0.8rem;" type="button">Refresh</button>
-      </div>
-      <div id="stepsGrid" class="steps hidden"></div>
-    </div>
-
-    <div id="resultCard" class="card hidden"></div>
-  </main>
-
-  <script>
-    let lastQuery = "";
-    let lastCheckedIso = null;
-
-    function escapeHtml(s) {
-      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
-
-    function updateCheckedLabel() {
-      if (!lastCheckedIso) return;
-      const diffMin = Math.floor((Date.now() - new Date(lastCheckedIso).getTime()) / 60000);
-      const text = diffMin <= 0 ? "Checked less than 1 min ago" : `Checked ${diffMin} min ago`;
-      document.getElementById("checkedText").textContent = text;
-    }
-    setInterval(updateCheckedLabel, 30000);
-
-    function renderLoadingSteps() {
-      const grid = document.getElementById("stepsGrid");
-      grid.classList.remove("hidden");
-      const names = ["1. SEBI", "2. NSE / BSE", "3. Trackers", "4. Maths"];
-      grid.innerHTML = names.map((n) => `
-        <div class="step-box">
-          <div class="step-title"><span>${n}</span><span class="badge navy">Checking</span></div>
-          <div class="step-detail">Fetching...</div>
-        </div>
-      `).join("");
-    }
-
-    function badgeFor(status) {
-      if (status === "found" || status === "checked") return `<span class="badge green">OK</span>`;
-      if (status === "blocked" || status === "no_match") return `<span class="badge amber">${status === "blocked" ? "Blocked" : "No match"}</span>`;
-      return `<span class="badge navy">Next step</span>`;
-    }
-
-    async function runSearch(query) {
-      const q = query.trim();
-      if (q.length < 2) return;
-      lastQuery = q;
-      renderLoadingSteps();
-      document.getElementById("resultCard").classList.add("hidden");
-
-      try {
-        const res = await fetch(`/api/research?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        lastCheckedIso = data.checkedAt || new Date().toISOString();
-        document.getElementById("checkedBar").classList.remove("hidden");
-        updateCheckedLabel();
-
-        const grid = document.getElementById("stepsGrid");
-        grid.innerHTML = (data.steps || []).map((s) => `
-          <div class="step-box">
-            <div class="step-title"><span>${s.step}. ${escapeHtml(s.name)}</span>${badgeFor(s.status)}</div>
-            <div class="step-detail">${escapeHtml(s.detail)} ${s.ms ? `(${s.ms}ms)` : ""}</div>
-          </div>
-        `).join("");
-
-        const card = document.getElementById("resultCard");
-        card.classList.remove("hidden");
-
-        if (!data.found || !data.company) {
-          card.innerHTML = `<div class="alert"><strong>Not found:</strong> No official SEBI filing or tracker page matched "${escapeHtml(q)}". No numbers were guessed.</div>`;
-          return;
-        }
-
-        const c = data.company;
-        const filingsHtml = (c.sebiFilings || []).map((f) => `
-          <div style="margin-bottom:6px;">
-            <span class="badge green">${escapeHtml(f.stage)}</span>
-            <a href="${escapeHtml(f.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.title)}</a>
-            <span style="color:var(--muted);font-size:0.82rem;"> (${escapeHtml(f.publishedDate || "Date N/A")})</span>
-          </div>
-        `).join("") || `<span style="color:var(--muted);">None found on SEBI</span>`;
-
-        const trackersHtml = (c.trackers || []).map((t) => `
-          <a href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer" style="margin-right:12px;">${escapeHtml(t.name)} ↗</a>
-        `).join("") || `<span style="color:var(--muted);">None</span>`;
-
-        card.innerHTML = `
-          <h2 style="margin:0 0 12px;color:var(--navy);">${escapeHtml(c.legalName)}</h2>
-          <div class="kv"><span>CIN</span><span style="font-family:var(--mono);">${escapeHtml(c.cin)}</span></div>
-          <div class="kv"><span>Official SEBI RHP PDF</span><span>${c.pdfUrl ? `<a href="${escapeHtml(c.pdfUrl)}" target="_blank" rel="noopener noreferrer">Open Official PDF ↗</a>` : "Not found yet"}</span></div>
-          <div class="kv"><span>SEBI Filings</span><div>${filingsHtml}</div></div>
-          <div class="kv"><span>Secondary Trackers (Gap Fill)</span><div>${trackersHtml}</div></div>
-          <p style="margin:12px 0 0;font-size:0.82rem;color:var(--muted);">
-            Step 1 check complete in ${data.durationMs} ms. Next: Step 2 will extract Price, 1-Lot Cost, and Last Date + Time from these sources.
-          </p>
-        `;
-      } catch (err) {
-        const card = document.getElementById("resultCard");
-        card.classList.remove("hidden");
-        card.innerHTML = `<div class="alert">Network error: ${escapeHtml(err.message)}</div>`;
-      }
-    }
-
-    document.getElementById("btnSearch").onclick = () => runSearch(document.getElementById("qInput").value);
-    document.getElementById("btnRefresh").onclick = () => { if (lastQuery) runSearch(lastQuery); };
-    document.getElementById("qInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") runSearch(document.getElementById("qInput").value);
-    });
-  </script>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>blow</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:16px;background:#f4f7f6;color:#12231f}
+input,button{font:inherit;padding:10px;margin:4px 0;border:1px solid #9db3ad;border-radius:6px;box-sizing:border-box}input{width:100%}
+button{background:#0b6b58;color:#fff;cursor:pointer}h2{font-size:17px;border-bottom:2px solid #12231f;margin-top:24px}
+a{color:#0b6b58}.bad{color:#a8262b}small{color:#566b65}td{padding:5px 8px 5px 0;border-bottom:1px solid #c9d6d2;vertical-align:top}table{width:100%;border-collapse:collapse}
+.bar{height:14px;background:#d8e2df;border-radius:7px}.bar i{display:block;height:100%;border-radius:7px}
+</style></head><body>
+<h1>blow</h1>
+<input id="pw" type="password" placeholder="App password"><input id="q" placeholder="Company name or CIN"><button id="go">Search</button>
+<p id="msg" role="status"></p><div id="out"></div>
+<p><small>AI web research can be wrong. A link is not proof: open it and check. No promise of profit. Not financial advice.</small></p>
+<script>
+const $=(i)=>document.getElementById(i),out=$("out");
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const link=(u)=>{const a=el("a","source");if(/^https:\/\//.test(u)){a.href=u;a.target="_blank";a.rel="noopener"}return a};
+const HELP={"P/E":"Price divided by yearly profit per share. Higher means costlier.","OFS":"Offer for sale: money goes to old owners, not the company.","Cash flow":"Real money the business made.","Lot":"Smallest number of shares you can apply for."};
+const h=(t)=>out.append(el("h2",t));
+function rows(list){const t=el("table");list.forEach(([a,b,u,c])=>{const r=el("tr"),d=el("td",b??"Not known");if(u)d.append(" ",link(u));if(c)d.append(el("div","Other source says: "+c,"bad"));r.append(el("td",a),d);t.append(r)});out.append(t)}
+function bar(label,p,color){out.append(el("div",label+": "+p+"%"));const b=el("div",null,"bar"),i=el("i");i.style.width=p+"%";i.style.background=color;b.append(i);out.append(b)}
+async function show(d){
+out.textContent="";if(!d.found){out.append(el("p","Not found. Try the full legal name.","bad"));return}
+const f=d.fields||{},v=(k)=>{const n=Number(String(f[k]?.value??"").replace(/[,%₹]/g,""));return f[k]&&Number.isFinite(n)?n:null};
+const row=(a,k,text)=>[a,text??f[k]?.value,f[k]?.url,f[k]?.conflict];
+const price=v("priceHigh"),lot=v("lot"),eps=v("eps"),peer=v("peerPE"),now=v("patNow"),old=v("patPrev"),ocf=v("ocf"),ofs=v("ofsPct"),cust=v("topCustomerPct");
+const pe=price&&eps>0?price/eps:null,chg=now!=null&&old>0?(now-old)/old*100:null;
+out.append(el("h2",d.name));out.append(el("small","Checked "+new Date(d.checkedAt).toLocaleString("en-IN")));
+rows([row("Price (upper) ₹","priceHigh"),row("Lot","lot"),["1 lot cost",price&&lot?"₹"+(price*lot).toLocaleString("en-IN"):null],row("Last date","closeDate"),row("Last time","closeTime")]);
+const checks=[chg==null?null:["Profit fell over 10%",chg<-10],pe&&peer?["Costlier than peers by over 20%",pe>peer*1.2]:null,ocf!=null&&now>0?["Cash much lower than profit",ocf<now*.5]:null,ofs==null?null:["Over 60% goes to old owners",ofs>=60],cust==null?null:["One customer gives over 30%",cust>=30]];
+const done=checks.filter(Boolean),enough=done.length>=3;
+h(done.length+" of 5 checks done");rows(done.map(([n,bad])=>[n,bad?"Yes, warning":"No"]));
+h("Similar past IPOs");
+let past=[];try{past=await(await fetch("past.json")).json()}catch(e){}
+const size=v("issueSizeCr");
+const sim=enough&&pe&&size?past.filter(x=>x.pe>=pe*.6&&x.pe<=pe*1.4&&x.sizeCr>=size*.5&&x.sizeCr<=size*2):[];
+if(sim.length>=20){const up=Math.round(sim.filter(x=>x.gainPct>0).length/sim.length*100);bar("Gained ("+sim.length+" IPOs)",up,"#0b6b58");bar("Did not gain",100-up,"#a8262b")}
+else out.append(el("p","Not enough data ("+sim.length+" of 20 needed). This is not a chance for this IPO."));
+for(const[t,list]of[["Why invest",enough?d.why:[]],["Why not",d.whyNot]]){h(t);if(!list?.length)out.append(el("p",t==="Why invest"&&!enough?"Hidden: too few checks done.":"Nothing sourced."));(list||[]).forEach(x=>{const p=el("p",x.text+" ");p.append(link(x.url));out.append(p)})}
+h("Not known");(d.unknown?.length?d.unknown:["Listing price"]).forEach(x=>out.append(el("p",x)));
+const m=el("details");m.append(el("summary","Show maths"));
+[["1 lot = price × lot",price&&lot?price+" × "+lot+" = "+price*lot:null],["P/E = price ÷ EPS",pe?price+" ÷ "+eps+" = "+pe.toFixed(1):null],["Profit change",chg!=null?"("+now+" − "+old+") ÷ "+old+" = "+chg.toFixed(1)+"%":null]].forEach(([a,b])=>m.append(el("p",a+": "+(b||"Not known"))));
+["patNow","patPrev","ocf","eps","peerPE","ofsPct","topCustomerPct","issueSizeCr"].forEach(k=>{if(f[k]){const p=el("p",k+" = "+f[k].value+" ");p.append(link(f[k].url));if(f[k].conflict)p.append(" Other: "+f[k].conflict);m.append(p)}});out.append(m);
+h("Hard words");Object.entries(HELP).forEach(([w,t])=>{const x=el("details");x.append(el("summary",w),el("p",t));out.append(x)});
+const again=el("button","Refresh");again.onclick=search;out.append(again)}
+async function search(){const q=$("q").value.trim();if(!q)return;$("go").disabled=true;out.textContent="";
+const t=Date.now(),tick=setInterval(()=>$("msg").textContent="Researching and checking links… "+Math.round((Date.now()-t)/1000)+"s",1000);
+try{const r=await fetch("/api/research?q="+encodeURIComponent(q),{headers:{"x-app-password":$("pw").value}});const d=await r.json();if(!r.ok)throw new Error(d.error);await show(d);$("msg").textContent=""}
+catch(e){$("msg").textContent=e.message||"Failed. Try again."}finally{clearInterval(tick);$("go").disabled=false}}
+$("go").onclick=search;$("q").onkeydown=(e)=>{if(e.key==="Enter")search()};
+</script></body></html>

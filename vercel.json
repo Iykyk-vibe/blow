@@ -1,9 +1,1 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
-  "functions": {
-    "api/research.js": {
-      "maxDuration": 10
-    }
-  }
-}
+{ "functions": { "api/research.js": { "maxDuration": 60 } } }
