@@ -63,7 +63,7 @@
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--surface-alt); }
     th { color: var(--muted); font-weight: 600; background: var(--surface-alt); }
     td.num, th.num { text-align: right; }
-    .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+    .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
     .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
     .field input { width: 100%; padding: 7px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.88rem; font-family: var(--mono); }
     .split-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 10px 0; background: var(--surface-alt); }
@@ -71,7 +71,7 @@
     .split-ofs { background: var(--burgundy); }
     .hidden { display: none !important; }
     .live-results { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
-    .filing-item { padding: 8px 0; border-bottom: 1px solid var(--surface-alt); font-size: 0.86rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .filing-item { padding: 8px 0; border-bottom: 1px solid var(--surface-alt); font-size: 0.86rem; }
     .filing-item a { color: var(--navy); font-weight: 600; text-decoration: none; }
     .filing-item a:hover { text-decoration: underline; }
     .empty-state { text-align: center; padding: 48px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -96,7 +96,7 @@
   <main>
     <section class="search-bar">
       <div class="search-row">
-        <input id="searchInput" type="text" placeholder="Search company legal name, CIN (e.g. U46691MH2024PLC425527), or SEBI filing ID" />
+        <input id="searchInput" type="text" placeholder="Search company legal name or CIN (e.g., APPL Containers Ltd, Anjali Labtech)" />
         <button id="btnSearch" class="btn btn-primary" type="button">Search &amp; Research</button>
       </div>
       <div id="livePanel" class="live-results hidden"></div>
@@ -104,8 +104,8 @@
 
     <div id="emptyState" class="empty-state">
       <h2 style="margin:0 0 8px;color:var(--navy);">Search any Indian IPO company</h2>
-      <p class="muted" style="max-width:520px;margin:0 auto;">
-        Enter a company name (for example <strong>Ujin Pharma</strong> or <strong>Anjali Labtech</strong>), CIN, or SEBI filing ID above to discover official SEBI filings, or click <strong>Import JSON</strong> to load verified financial statements.
+      <p class="muted" style="max-width:540px;margin:0 auto;">
+        Enter a company name (for example <strong>APPL Containers Ltd</strong> or <strong>Anjali Labtech</strong>) or CIN above. <strong>blow</strong> queries SEBI official filings and public IPO trackers to populate price band, lot size, issue split, financials, and risk flags automatically.
       </p>
     </div>
 
@@ -166,7 +166,7 @@
     const state = {
       mode: localStorage.getItem("blow_mode") || "simple",
       issuer: null,
-      inputs: { lotsApplied: 1, lotsAllotted: 1, targetPct: 25, budgetMode: "fixed", budgetValue: 3000, gapPct: 20, taxRate: 0 },
+      inputs: { lotsApplied: 1, lotsAllotted: 1, targetPct: 25, budgetValue: 3000, gapPct: 20, taxRate: 20.8 },
     };
 
     function computeSnapshot(issuer, inputs) {
@@ -175,25 +175,22 @@
       const latest = fin[fin.length - 1] || null;
       const prev = fin.length >= 2 ? fin[fin.length - 2] : null;
 
-      const freshPct = issuer.totalIssueCr ? roundHalfUp((issuer.freshIssueCr / issuer.totalIssueCr) * 100, 2) : null;
-      const ofsPct = issuer.totalIssueCr ? roundHalfUp((issuer.ofsCr / issuer.totalIssueCr) * 100, 2) : null;
+      const freshPct = issuer.totalIssueCr && issuer.freshIssueCr !== null ? roundHalfUp((issuer.freshIssueCr / issuer.totalIssueCr) * 100, 2) : null;
+      const ofsPct = issuer.totalIssueCr && issuer.ofsCr !== null ? roundHalfUp((issuer.ofsCr / issuer.totalIssueCr) * 100, 2) : null;
       const oneLotCost = issuer.finalPrice && issuer.lotSize ? issuer.finalPrice * issuer.lotSize : null;
 
       const revGrowth = latest && prev && prev.revenueCr > 0 ? roundHalfUp(((latest.revenueCr - prev.revenueCr) / prev.revenueCr) * 100, 2) : null;
       const patGrowth = latest && prev && prev.patCr > 0 ? roundHalfUp(((latest.patCr - prev.patCr) / prev.patCr) * 100, 2) : null;
-      const recGrowth = latest && prev && prev.receivablesCr > 0 ? roundHalfUp(((latest.receivablesCr - prev.receivablesCr) / prev.receivablesCr) * 100, 2) : null;
-      const ebitdaMargin = latest && latest.ebitdaCr !== null && latest.revenueCr > 0 ? roundHalfUp((latest.ebitdaCr / latest.revenueCr) * 100, 2) : null;
-      const ocfToPat = latest && latest.patCr > 0 ? roundHalfUp(latest.ocfCr / latest.patCr, 3) : null;
 
       const flags = [];
-      if (latest && latest.patCr > 0 && latest.ocfCr < 0) {
-        flags.push({ severity: "High", title: "Earnings quality divergence", detail: `Positive PAT (${fmtINR(latest.patCr)} cr) with negative OCF (${fmtINR(latest.ocfCr)} cr).` });
+      if (revGrowth !== null && revGrowth < -10) {
+        flags.push({ severity: "High", title: "Revenue contraction", detail: `Latest revenue declined ${fmtPct(revGrowth)} (${fmtINR(prev.revenueCr)} cr → ${fmtINR(latest.revenueCr)} cr).` });
       }
-      if (recGrowth !== null && revGrowth !== null && recGrowth > revGrowth * 2) {
-        flags.push({ severity: "High", title: "Receivables acceleration", detail: `Receivables grew ${fmtPct(recGrowth)} vs revenue growth ${fmtPct(revGrowth)}.` });
+      if (patGrowth !== null && patGrowth < -10) {
+        flags.push({ severity: "High", title: "Profit contraction", detail: `Latest PAT declined ${fmtPct(patGrowth)} (${fmtINR(prev.patCr)} cr → ${fmtINR(latest.patCr)} cr).` });
       }
       if (ofsPct !== null && ofsPct >= 60) {
-        flags.push({ severity: "Medium", title: "High Offer for Sale (OFS)", detail: `${fmtPct(ofsPct)} of total issue proceeds go to selling shareholders.` });
+        flags.push({ severity: "Medium", title: "High Offer for Sale (OFS)", detail: `${fmtPct(ofsPct)} of total issue proceeds go to selling shareholders rather than the company.` });
       }
 
       let pos = null;
@@ -219,14 +216,14 @@
       }
 
       const assessment = !issuer.finalPrice
-        ? "SEBI Filing Found — Price/Financials Pending"
+        ? "Filing Found — Price Band Pending"
         : pos && pos.overBudget > 0
         ? "Loss limit exceeded"
         : flags.some((f) => f.severity === "High")
         ? "Needs review"
         : "Factual review ready";
 
-      return { snapshotId: `${issuer.id}-${engineCallCount}`, computedAt: new Date().toISOString(), issuer, inputs: { ...inputs }, freshPct, ofsPct, oneLotCost, revGrowth, patGrowth, recGrowth, ebitdaMargin, ocfToPat, flags, pos, assessment };
+      return { snapshotId: `${issuer.id}-${engineCallCount}`, computedAt: new Date().toISOString(), issuer, inputs: { ...inputs }, freshPct, ofsPct, oneLotCost, revGrowth, patGrowth, flags, pos, assessment };
     }
 
     function setActiveIssuer(issuerObj) {
@@ -240,7 +237,7 @@
     async function runLiveResearch(query) {
       const panel = document.getElementById("livePanel");
       panel.classList.remove("hidden");
-      panel.innerHTML = `<p class="muted">Searching SEBI official archives for "<strong>${escapeHtml(query)}</strong>"...</p>`;
+      panel.innerHTML = `<p class="muted">Researching SEBI official filings &amp; IPO trackers for "<strong>${escapeHtml(query)}</strong>"...</p>`;
 
       try {
         const res = await fetch(`/api/research?q=${encodeURIComponent(query)}`);
@@ -263,49 +260,49 @@
         const matchList = (data.matches || []).length > 0
           ? data.matches.map((m) => `
               <div class="filing-item">
-                <div>
-                  <span class="badge navy">${escapeHtml(m.stage || "Filing")}</span>
-                  <a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer"> ${escapeHtml(m.title)}</a>
-                  <span class="muted"> — ${escapeHtml(m.publishedDate || "Date N/A")}</span>
-                </div>
+                <span class="badge navy">${escapeHtml(m.stage || "Filing")}</span>
+                <a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer"> ${escapeHtml(m.title)}</a>
+                <span class="muted"> — ${escapeHtml(m.publishedDate || "Date N/A")}</span>
               </div>
             `).join("")
-          : `<p class="muted">No matching SEBI filings found for "${escapeHtml(query)}". ${escapeHtml(data.disclaimer || "")}</p>`;
+          : `<p class="muted">No SEBI archive hits for "${escapeHtml(query)}".</p>`;
 
         panel.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>Live Official Research Activity (${data.durationMs} ms)</strong>
+            <strong>Live Research Activity (${data.durationMs} ms)</strong>
             <span class="muted">Retrieved ${new Date(data.retrievedAtUtc).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</span>
           </div>
           <table style="margin-bottom:12px;">
             <thead><tr><th>Source</th><th>Status</th><th class="num">Scanned</th><th class="num">Matches</th><th>Details</th></tr></thead>
             <tbody>${sourceRows}</tbody>
           </table>
-          <div><strong>Discovered Official Filings (${data.matchCount}):</strong>${matchList}</div>
+          <div><strong>SEBI Official Filings (${(data.matches || []).length}):</strong>${matchList}</div>
         `;
 
-        // Immediately switch the 4 cards & Pro view to the discovered company!
         if (data.primaryCompany) {
           const pc = data.primaryCompany;
           setActiveIssuer({
-            id: `sebi_${Date.now()}`,
+            id: `live_${Date.now()}`,
             legalName: pc.legalName,
             cin: pc.cin,
             segment: `SEBI ${pc.stage}`,
-            stage: `${pc.stage} filed ${pc.filingDate}`,
+            stage: pc.openDate && pc.closeDate ? `Open ${pc.openDate} – ${pc.closeDate}` : `${pc.stage} filed ${pc.filingDate}`,
             sebiUrl: pc.sebiUrl,
             pdfUrl: pc.pdfUrl,
-            priceBand: "Pending exchange price-band notice",
-            finalPrice: null,
-            lotSize: null,
-            totalIssueCr: null,
-            freshIssueCr: null,
-            ofsCr: null,
-            financials: [],
+            secondaryUrl: pc.secondaryUrl,
+            dataProvenance: pc.dataProvenance,
+            priceBand: pc.priceBand,
+            finalPrice: pc.finalPrice,
+            lotSize: pc.lotSize,
+            totalIssueCr: pc.totalIssueCr,
+            freshIssueCr: pc.freshIssueCr,
+            ofsCr: pc.ofsCr,
+            listingDate: pc.listingDate,
+            financials: pc.financials || [],
           });
         }
       } catch (err) {
-        panel.innerHTML = `<div class="banner danger" style="margin:0;">Network error contacting <code>/api/research</code>: ${escapeHtml(err.message)}</div>`;
+        panel.innerHTML = `<div class="banner danger" style="margin:0;">Network error: ${escapeHtml(err.message)}</div>`;
       }
     }
 
@@ -320,19 +317,13 @@
       document.getElementById("proView").classList.toggle("hidden", state.mode !== "pro");
 
       const banner = document.getElementById("statusBanner");
-      if (!issuer.finalPrice) {
-        banner.className = "banner info";
-        banner.innerHTML = `<strong>${escapeHtml(issuer.legalName)}</strong> verified on SEBI (${escapeHtml(issuer.stage)}). ${
-          issuer.pdfUrl
-            ? `<a href="${escapeHtml(issuer.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);font-weight:700;text-decoration:underline;">Open Official SEBI Prospectus PDF ↗</a>`
-            : issuer.sebiUrl
-            ? `<a href="${escapeHtml(issuer.sebiUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);font-weight:700;text-decoration:underline;">Open SEBI Filing Page ↗</a>`
-            : ""
-        } — Price band, lot size, and financial tables are not yet published in SEBI's listing index; import a JSON snapshot to run full math.`;
-        banner.classList.remove("hidden");
-      } else {
-        banner.classList.add("hidden");
-      }
+      banner.className = "banner info";
+      banner.innerHTML = `<strong>${escapeHtml(issuer.legalName)}</strong> · ${escapeHtml(issuer.dataProvenance || "Verified")} ${
+        issuer.pdfUrl ? `· <a href="${escapeHtml(issuer.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);font-weight:700;text-decoration:underline;">SEBI Prospectus PDF ↗</a>` : ""
+      } ${
+        issuer.secondaryUrl ? `· <a href="${escapeHtml(issuer.secondaryUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);font-weight:700;text-decoration:underline;">Tracker Source ↗</a>` : ""
+      }`;
+      banner.classList.remove("hidden");
 
       document.getElementById("summaryStrip").innerHTML = `
         <div><strong>${escapeHtml(issuer.legalName)}</strong> · <span style="opacity:.85">${escapeHtml(snap.assessment)}</span></div>
@@ -343,24 +334,25 @@
       document.getElementById("card1").innerHTML = `
         <h2>1. What should I know first?</h2>
         <div style="margin-bottom:8px;">
-          <span class="badge navy">${escapeHtml(issuer.segment)}</span>
-          <span class="badge amber">${escapeHtml(issuer.stage)}</span>
+          <span class="badge ${snap.assessment === "Loss limit exceeded" ? "red" : snap.assessment === "Needs review" ? "amber" : "navy"}">${escapeHtml(snap.assessment)}</span>
+          <span class="badge navy">${escapeHtml(issuer.stage)}</span>
         </div>
-        <div class="kv"><span>Legal Entity</span><strong>${escapeHtml(issuer.legalName)}</strong></div>
-        <div class="kv"><span>CIN</span><span class="num">${escapeHtml(issuer.cin || "See PDF")}</span></div>
-        <div class="kv"><span>Price / Lot</span><span class="num">${issuer.finalPrice ? `${fmtINR(issuer.finalPrice, 0)} × ${issuer.lotSize} shares` : "Not announced yet"}</span></div>
-        <div class="kv"><span>Official Document</span><span>${issuer.pdfUrl ? `<a href="${escapeHtml(issuer.pdfUrl)}" target="_blank" rel="noopener noreferrer">SEBI PDF ↗</a>` : issuer.sebiUrl ? `<a href="${escapeHtml(issuer.sebiUrl)}" target="_blank" rel="noopener noreferrer">SEBI Filing ↗</a>` : "N/A"}</span></div>
-        <button class="proof-link" onclick="jumpToPro('proOverview')">See full math &amp; proof →</button>
+        <div class="kv"><span>Price Band / Lot</span><span class="num">${issuer.priceBand ? `${escapeHtml(issuer.priceBand)} × ${issuer.lotSize || "?"} shares` : "Not announced yet"}</span></div>
+        <div class="kv"><span>Minimum 1-Lot Outlay</span><span class="num">${snap.oneLotCost ? fmtINR(snap.oneLotCost, 0) : "N/A"}</span></div>
+        <div class="kv"><span>Material Risk Flags</span><span class="num">${snap.flags.length} flagged</span></div>
+        ${issuer.listingDate ? `<div class="kv"><span>Expected Listing</span><span class="num">${escapeHtml(issuer.listingDate)}</span></div>` : ""}
+        <button class="proof-link" onclick="jumpToPro('proRisks')">See full math &amp; proof →</button>
       `;
 
       document.getElementById("card2").innerHTML = `
         <h2>2. Where does the money go?</h2>
         ${snap.freshPct !== null ? `
-          <div class="kv"><span>Total Issue Size</span><span class="num">${fmtINR(issuer.totalIssueCr, 0)} cr</span></div>
+          <div class="kv"><span>Total Issue Size</span><span class="num">${fmtINR(issuer.totalIssueCr, 2)} cr</span></div>
           <div class="split-bar"><div class="split-fresh" style="width:${snap.freshPct}%"></div><div class="split-ofs" style="width:${snap.ofsPct}%"></div></div>
-          <div class="kv"><span>Fresh Issue</span><span class="num">${fmtINR(issuer.freshIssueCr, 0)} cr (${fmtPct(snap.freshPct)})</span></div>
-          <div class="kv"><span>Offer for Sale</span><span class="num">${fmtINR(issuer.ofsCr, 0)} cr (${fmtPct(snap.ofsPct)})</span></div>
-        ` : `<p class="muted">Fresh vs OFS rupee split is not in SEBI's listing index. Open the official PDF above or import structured JSON to view the split.</p>`}
+          <div class="kv"><span>Fresh Issue (to company)</span><span class="num">${fmtINR(issuer.freshIssueCr, 2)} cr (${fmtPct(snap.freshPct)})</span></div>
+          <div class="kv"><span>Offer for Sale (to sellers)</span><span class="num">${fmtINR(issuer.ofsCr, 2)} cr (${fmtPct(snap.ofsPct)})</span></div>
+          <p class="muted" style="margin-top:8px;">Out of every ₹100, ₹${snap.freshPct.toFixed(0)} goes to the company before issue expenses and ₹${snap.ofsPct.toFixed(0)} goes to selling shareholders.</p>
+        ` : `<p class="muted">Issue split not announced yet.</p>`}
         <button class="proof-link" onclick="jumpToPro('proOverview')">See full math &amp; proof →</button>
       `;
 
@@ -374,46 +366,60 @@
             <div class="field"><label>Loss Budget (₹)</label><input type="number" min="0" value="${snap.inputs.budgetValue}" onchange="updateInput('budgetValue', Number(this.value))" /></div>
           </div>
           <div class="kv"><span>Invested (${pos.shares} shares)</span><span class="num">${fmtINR(pos.invested, 0)}</span></div>
-          <div class="kv"><span>Gross Target Profit</span><span class="num" style="color:var(--forest)">+${fmtINR(pos.targetProfit, 0)}</span></div>
-          <div class="kv"><span>Gap Stress Loss</span><span class="num" style="color:var(--burgundy)">-${fmtINR(pos.gapLoss, 0)}</span></div>
-        ` : `<p class="muted">Price band and lot size are required to calculate gain/loss scenarios. No numbers are guessed.</p>`}
+          <div class="kv"><span>Gross Target Profit (at ${fmtINR(pos.targetPrice)})</span><span class="num" style="color:var(--forest)">+${fmtINR(pos.targetProfit, 0)}</span></div>
+          <div class="kv"><span>Gap Stress Loss (-${snap.inputs.gapPct}% to ${fmtINR(pos.gapPrice)})</span><span class="num" style="color:var(--burgundy)">-${fmtINR(pos.gapLoss, 0)}</span></div>
+          ${pos.overBudget > 0 ? `<div class="banner danger" style="margin:8px 0 0;padding:8px 10px;">Gap loss exceeds your ₹${pos.budget.toLocaleString("en-IN")} budget by ${fmtINR(pos.overBudget, 0)}.</div>` : ""}
+        ` : `<p class="muted">Price band and lot size are required to calculate scenarios.</p>`}
         <button class="proof-link" onclick="jumpToPro('proSimulator')">See full math &amp; proof →</button>
       `;
 
       document.getElementById("card4").innerHTML = `
         <h2>4. When should I reassess?</h2>
         ${pos && pos.shares > 0 ? `
-          <div class="kv"><span>Gross Target Level</span><span class="num">${fmtINR(pos.targetPrice)}</span></div>
-          <div class="kv"><span>Entry Price</span><span class="num">${fmtINR(pos.entry)}</span></div>
+          <div class="kv"><span>Gross Target Level</span><span class="num">${fmtINR(pos.targetPrice)} (+${snap.inputs.targetPct}%)</span></div>
+          <div class="kv"><span>Entry Price (Upper Band)</span><span class="num">${fmtINR(pos.entry)}</span></div>
           <div class="kv"><span>Downside Loss Reference</span><span class="num">${fmtINR(pos.lossRef)}</span></div>
-          <div class="kv"><span>Named Gap Stress Level</span><span class="num">${fmtINR(pos.gapPrice)}</span></div>
-        ` : `<p class="muted">Active exit levels unlock once verified issue price and lot size are loaded.</p>`}
+          <div class="kv"><span>Named Gap Stress Level</span><span class="num">${fmtINR(pos.gapPrice)} (-${snap.inputs.gapPct}%)</span></div>
+        ` : `<p class="muted">Active exit levels unlock once price and lot size are available.</p>`}
         <button class="proof-link" onclick="jumpToPro('proSimulator')">See full math &amp; proof →</button>
       `;
 
       // Pro Mode
       document.getElementById("proOverview").innerHTML = `
-        <h2>1. Issue Overview &amp; SEBI Provenance</h2>
+        <h2>1. Issue Overview &amp; Provenance</h2>
         <div class="kv"><span>Legal Name</span><strong>${escapeHtml(issuer.legalName)}</strong></div>
-        <div class="kv"><span>CIN</span><span class="num">${escapeHtml(issuer.cin || "N/A")}</span></div>
-        <div class="kv"><span>Filing Stage</span><span>${escapeHtml(issuer.stage)}</span></div>
-        <div class="kv"><span>SEBI Filing URL</span><span>${issuer.sebiUrl ? `<a href="${escapeHtml(issuer.sebiUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(issuer.sebiUrl)}</a>` : "N/A"}</span></div>
-        <div class="kv"><span>Direct Prospectus PDF</span><span>${issuer.pdfUrl ? `<a href="${escapeHtml(issuer.pdfUrl)}" target="_blank" rel="noopener noreferrer">Download / Open PDF ↗</a>` : "N/A"}</span></div>
+        <div class="kv"><span>Price Band / Upper Band</span><span class="num">${escapeHtml(issuer.priceBand || "N/A")} / ${issuer.finalPrice ? fmtINR(issuer.finalPrice, 0) : "N/A"}</span></div>
+        <div class="kv"><span>Lot Size / 1-Lot Cost</span><span class="num">${issuer.lotSize || "N/A"} shares / ${snap.oneLotCost ? fmtINR(snap.oneLotCost, 0) : "N/A"}</span></div>
+        <div class="kv"><span>Fresh / OFS Split</span><span class="num">${snap.freshPct !== null ? `${fmtINR(issuer.freshIssueCr)} cr (${fmtPct(snap.freshPct)}) / ${fmtINR(issuer.ofsCr)} cr (${fmtPct(snap.ofsPct)})` : "N/A"}</span></div>
+        <div class="kv"><span>SEBI Filing URL</span><span>${issuer.sebiUrl ? `<a href="${escapeHtml(issuer.sebiUrl)}" target="_blank" rel="noopener noreferrer">SEBI Filing ↗</a>` : "N/A"}</span></div>
       `;
 
       document.getElementById("proFinancials").innerHTML = `
         <h2>2. Financial Statements (₹ Crore)</h2>
-        ${(issuer.financials || []).length ? `<table><thead><tr><th>Period</th><th class="num">Revenue</th><th class="num">PAT</th><th class="num">OCF</th></tr></thead><tbody>${issuer.financials.map(r => `<tr><td>${r.period}</td><td class="num">${fmtINR(r.revenueCr)}</td><td class="num">${fmtINR(r.patCr)}</td><td class="num">${fmtINR(r.ocfCr)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No structured financial tables imported yet for ${escapeHtml(issuer.legalName)}.</p>`}
+        ${(issuer.financials || []).length ? `
+          <table><thead><tr><th>Period</th><th class="num">Total Income / Revenue</th><th class="num">PAT</th></tr></thead>
+          <tbody>${issuer.financials.map(r => `<tr><td><strong>${r.period}</strong></td><td class="num">${fmtINR(r.revenueCr)}</td><td class="num">${fmtINR(r.patCr)}</td></tr>`).join("")}</tbody></table>
+          <div style="margin-top:10px;">
+            <div class="kv"><span>YoY Revenue Growth</span><span class="num">${fmtPct(snap.revGrowth)}</span></div>
+            <div class="kv"><span>YoY PAT Growth</span><span class="num">${fmtPct(snap.patGrowth)}</span></div>
+          </div>
+        ` : `<p class="muted">No structured financial tables available yet.</p>`}
       `;
 
       document.getElementById("proRisks").innerHTML = `
         <h2>3. Forensic &amp; Risk Flags (${snap.flags.length})</h2>
-        ${snap.flags.length ? snap.flags.map(f => `<div class="kv"><span><strong>${escapeHtml(f.title)}</strong> — ${escapeHtml(f.detail)}</span><span class="badge red">${f.severity}</span></div>`).join("") : `<p class="muted">Risk flags compute automatically once financial statements are imported.</p>`}
+        ${snap.flags.length ? snap.flags.map(f => `<div class="kv"><span><strong>${escapeHtml(f.title)}</strong> — ${escapeHtml(f.detail)}</span><span class="badge ${f.severity === "High" ? "red" : "amber"}">${f.severity}</span></div>`).join("") : `<p class="muted">No automated red flags triggered from available data.</p>`}
       `;
 
       document.getElementById("proSimulator").innerHTML = `
-        <h2>4. Position &amp; Exit Math</h2>
-        ${pos ? `<div class="kv"><span>Invested</span><span class="num">${fmtINR(pos.invested, 0)}</span></div><div class="kv"><span>Target Profit</span><span class="num">${fmtINR(pos.targetProfit)}</span></div><div class="kv"><span>Gap Loss</span><span class="num">${fmtINR(pos.gapLoss)}</span></div>` : `<p class="muted">Awaiting verified price &amp; lot size.</p>`}
+        <h2>4. Position, Exit &amp; Conditional Tax Breakdown</h2>
+        ${pos ? `
+          <div class="kv"><span>Blocked / Invested</span><span class="num">${fmtINR(pos.blocked, 0)} / ${fmtINR(pos.invested, 0)}</span></div>
+          <div class="kv"><span>Gross Target Profit</span><span class="num">${fmtINR(pos.targetProfit)}</span></div>
+          <div class="kv"><span>Downside Reference / R:R</span><span class="num">${fmtINR(pos.lossRef)} / ${pos.rr !== null ? pos.rr.toFixed(2) : "N/A"}</span></div>
+          <div class="kv"><span>Gap Loss / Over Budget</span><span class="num">${fmtINR(pos.gapLoss)} / ${fmtINR(pos.overBudget)}</span></div>
+          <div class="kv"><span>Conditional STCG+Cess (${snap.inputs.taxRate}%) / Net Profit</span><span class="num">${pos.estTax !== null ? `${fmtINR(pos.estTax)} / ${fmtINR(pos.netProfit)}` : "N/A"}</span></div>
+        ` : `<p class="muted">Awaiting price &amp; lot size.</p>`}
       `;
 
       document.getElementById("proDiagnostics").innerHTML = `
@@ -426,6 +432,7 @@
     function updateInput(key, val) {
       if (!Number.isFinite(val) || val < 0 || !state.issuer) return;
       state.inputs[key] = val;
+      if (key === "lotsApplied" && state.inputs.lotsAllotted > val) state.inputs.lotsAllotted = val;
       currentSnapshot = computeSnapshot(state.issuer, state.inputs);
       render();
     }
@@ -440,19 +447,12 @@
 
     document.getElementById("btnSimple").onclick = () => { state.mode = "simple"; localStorage.setItem("blow_mode", "simple"); render(); };
     document.getElementById("btnPro").onclick = () => { state.mode = "pro"; localStorage.setItem("blow_mode", "pro"); render(); };
-
-    document.getElementById("btnSearch").onclick = () => {
-      const q = document.getElementById("searchInput").value.trim();
-      if (!q) return;
-      runLiveResearch(q);
-    };
-    document.getElementById("searchInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") document.getElementById("btnSearch").click();
-    });
+    document.getElementById("btnSearch").onclick = () => { const q = document.getElementById("searchInput").value.trim(); if (q) runLiveResearch(q); };
+    document.getElementById("searchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("btnSearch").click(); });
 
     document.getElementById("btnExport").onclick = () => {
       if (!currentSnapshot) return alert("Search or import a company first.");
-      const blob = new Blob([JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), snapshot: currentSnapshot }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), snapshot: currentSnapshot }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `blow-backup.json`;
@@ -470,9 +470,7 @@
           const importedIssuer = parsed.issuer || (parsed.snapshot && parsed.snapshot.issuer) || parsed;
           if (!importedIssuer.legalName) throw new Error("Missing legalName");
           setActiveIssuer({ id: `imp_${Date.now()}`, financials: [], ...importedIssuer });
-        } catch (err) {
-          alert("Invalid JSON: " + err.message);
-        }
+        } catch (err) { alert("Invalid JSON: " + err.message); }
       };
       reader.readAsText(file);
     };
