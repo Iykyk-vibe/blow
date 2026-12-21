@@ -1,14 +1,27 @@
-// api/research.js — Official SEBI Public Issues + Global Search + Detail PDF Extractor for blow
+// api/research.js — Official SEBI Filing Discovery + Secondary IPO Data Enrichment for blow
 
-const ALLOWED_HOSTS = new Set(["www.sebi.gov.in"]);
+const ALLOWED_HOSTS = new Set([
+  "www.sebi.gov.in",
+  "ipomaster.net",
+  "www.chittorgarh.com",
+]);
+
 const MAX_BYTES = 2 * 1024 * 1024;
-const TIMEOUT_MS = 8000;
+const TIMEOUT_MS = 7500;
 
 function compactNorm(str) {
   return String(str || "")
     .toLowerCase()
-    .replace(/\b(limited|ltd|private|pvt|india|inc)\b/g, "")
+    .replace(/\b(limited|ltd|private|pvt|india|inc|ipo)\b/g, "")
     .replace(/[^a-z0-9]/g, "");
+}
+
+function toSlug(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/\b(limited|ltd|private|pvt|ipo)\b/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function tokenMatch(text, query) {
@@ -28,23 +41,20 @@ function isCin(q) {
 async function safeFetch(url, accept = "text/html,application/xml;q=0.9,*/*;q=0.8") {
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || !ALLOWED_HOSTS.has(parsed.hostname)) {
-    throw new Error("Blocked: destination not on official allowlist");
+    throw new Error("Blocked: destination not on allowlist");
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(parsed.toString(), {
       method: "GET",
-      redirect: "manual",
+      redirect: "follow",
       signal: controller.signal,
       headers: {
-        "User-Agent": "blow-ipo-research/2.0 (personal-research-tool)",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         Accept: accept,
       },
     });
-    if (res.status >= 300 && res.status < 400) {
-      return { ok: false, status: res.status, error: "Redirect blocked by security policy", text: "" };
-    }
     if (!res.ok) {
       return { ok: false, status: res.status, error: `HTTP ${res.status}`, text: "" };
     }
@@ -52,12 +62,12 @@ async function safeFetch(url, accept = "text/html,application/xml;q=0.9,*/*;q=0.
     if (buf.byteLength > MAX_BYTES) {
       return { ok: false, status: 413, error: "Response exceeded 2 MB limit", text: "" };
     }
-    return { ok: true, status: res.status, error: null, text: new TextDecoder("utf-8").decode(buf) };
+    return { ok: true, status: res.status, error: null, text: new TextDecoder("utf-8").decode(buf), finalUrl: res.url };
   } catch (err) {
     return {
       ok: false,
       status: 0,
-      error: err.name === "AbortError" ? "Request timed out (8s)" : err.message,
+      error: err.name === "AbortError" ? "Request timed out" : err.message,
       text: "",
     };
   } finally {
@@ -107,6 +117,94 @@ function cleanCompanyName(title) {
     .trim();
 }
 
+function stripTags(html) {
+  return String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseNum(str) {
+  if (!str) return null;
+  const cleaned = String(str).replace(/,/g, "").trim();
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Parse structured IPO terms & basic financials from secondary tracker (ipomaster.net)
+function parseSecondaryIpoPage(html, sourceUrl) {
+  const text = stripTags(html);
+  const out = {
+    sourceName: "IPOMaster (Secondary Tracker)",
+    sourceUrl,
+    priceBand: null,
+    finalPrice: null,
+    lotSize: null,
+    totalIssueCr: null,
+    freshIssueCr: null,
+    ofsCr: null,
+    openDate: null,
+    closeDate: null,
+    listingDate: null,
+    financials: [],
+  };
+
+  // Price band: ₹774 – ₹819 or Rs 774-819
+  const pbMatch = text.match(/Price\s*band\s*(?:is\s*)?(?:₹|Rs\.?\s*)?([\d,]+)(?:\s*(?:–|-|to)\s*(?:₹|Rs\.?\s*)?([\d,]+))?/i);
+  if (pbMatch) {
+    const low = parseNum(pbMatch[1]);
+    const high = parseNum(pbMatch[2]) || low;
+    if (high) {
+      out.priceBand = low && high !== low ? `₹${low}–₹${high}` : `₹${high}`;
+      out.finalPrice = high;
+    }
+  }
+
+  // Lot size: 18 shares
+  const lotMatch = text.match(/Lot\s*size\s*(?:is\s*|of\s*)?([\d,]+)\s*shares/i);
+  if (lotMatch) out.lotSize = parseNum(lotMatch[1]);
+
+  // Issue sizes (Cr)
+  const totalMatch = text.match(/(?:Total\s*)?Issue\s*size\s*(?:₹|Rs\.?\s*)?([\d,]+(?:\.\d+)?)\s*(?:Cr|crore)/i);
+  if (totalMatch) out.totalIssueCr = parseNum(totalMatch[1]);
+
+  const freshMatch = text.match(/Fresh\s*issue\s*(?:of\s*)?(?:₹|Rs\.?\s*)?([\d,]+(?:\.\d+)?)\s*(?:Cr|crore)/i);
+  if (freshMatch) out.freshIssueCr = parseNum(freshMatch[1]);
+
+  const ofsMatch = text.match(/Offer\s*for\s*sale\s*(?:of\s*)?(?:₹|Rs\.?\s*)?([\d,]+(?:\.\d+)?)\s*(?:Cr|crore)/i);
+  if (ofsMatch) out.ofsCr = parseNum(ofsMatch[1]);
+
+  // If total is known and one of fresh/ofs is missing, infer cleanly
+  if (out.totalIssueCr && out.freshIssueCr && out.ofsCr === null) {
+    out.ofsCr = Math.max(0, Number((out.totalIssueCr - out.freshIssueCr).toFixed(2)));
+  } else if (out.totalIssueCr && out.ofsCr && out.freshIssueCr === null) {
+    out.freshIssueCr = Math.max(0, Number((out.totalIssueCr - out.ofsCr).toFixed(2)));
+  }
+
+  // Dates
+  const openM = text.match(/Open\s*Date\s*([0-9]{1,2}\s+[A-Za-z]{3,9}\s+20[0-9]{2})/i);
+  if (openM) out.openDate = openM[1];
+  const closeM = text.match(/Close\s*Date\s*([0-9]{1,2}\s+[A-Za-z]{3,9}\s+20[0-9]{2})/i);
+  if (closeM) out.closeDate = closeM[1];
+  const listM = text.match(/listing\s*(?:date|on)\s*(?:is\s*expected\s*on\s*)?(?:[A-Za-z]{3},\s*)?([0-9]{1,2}\s+[A-Za-z]{3,9}\s+20[0-9]{2})/i);
+  if (listM) out.listingDate = listM[1];
+
+  // Narrative financial summary: "Between 31 Mar 2025 and 31 Mar 2026, Income fell/grew from ₹328.94 Cr to ₹121.23 Cr, and profit after tax fell/grew from ₹51.92 Cr to ₹15.74 Cr."
+  const finNarr = text.match(/Between\s+31\s+Mar\s+(\d{4})\s+and\s+31\s+Mar\s+(\d{4}),\s+Income\s+(?:fell|grew|rose|increased|decreased)\s+from\s+₹([\d,.]+)\s*Cr\s+to\s+₹([\d,.]+)\s*Cr,\s+and\s+profit\s+after\s+tax\s+(?:fell|grew|rose|increased|decreased)\s+from\s+₹([\d,.-]+)\s*Cr\s+to\s+₹([\d,.-]+)\s*Cr/i);
+  if (finNarr) {
+    out.financials.push(
+      { period: `FY${finNarr[1].slice(-2)}`, revenueCr: parseNum(finNarr[3]), ebitdaCr: null, patCr: parseNum(finNarr[5]), ocfCr: null, receivablesCr: null },
+      { period: `FY${finNarr[2].slice(-2)}`, revenueCr: parseNum(finNarr[4]), ebitdaCr: null, patCr: parseNum(finNarr[6]), ocfCr: null, receivablesCr: null }
+    );
+  }
+
+  return out;
+}
+
 export default async function handler(req, res) {
   const startedAt = Date.now();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
@@ -130,7 +228,6 @@ export default async function handler(req, res) {
   const allFound = new Map();
   let totalScanned = 0;
 
-  // 1. SEBI Global Archive Search (works for older filings, company names, and IDs)
   if (sebiGlobal.ok) {
     const globalFilings = extractSebiFilings(sebiGlobal.text, null);
     totalScanned += globalFilings.length;
@@ -141,22 +238,12 @@ export default async function handler(req, res) {
       status: "Verified",
       scannedCount: globalFilings.length,
       matchCount: globalFilings.length,
-      note: queryIsCin
-        ? "Queried SEBI archive with CIN. (Note: SEBI titles rarely include CIN; if 0 hits, search by legal company name.)"
-        : `Direct SEBI archive search for "${query}".`,
+      note: queryIsCin ? "Queried SEBI archive with CIN." : `Direct SEBI archive search for "${query}".`,
     });
   } else {
-    sources.push({
-      id: "sebi_search",
-      name: "SEBI Global Filing Search",
-      status: "Unavailable",
-      scannedCount: 0,
-      matchCount: 0,
-      note: sebiGlobal.error || "SEBI search unreachable",
-    });
+    sources.push({ id: "sebi_search", name: "SEBI Global Filing Search", status: "Unavailable", scannedCount: 0, matchCount: 0, note: sebiGlobal.error || "Unreachable" });
   }
 
-  // 2. SEBI Recent Public Issues (DRHP + RHP + Final Prospectus)
   const sections = [
     { res: sebiDrhp, stage: "DRHP" },
     { res: sebiRhp, stage: "RHP" },
@@ -169,10 +256,8 @@ export default async function handler(req, res) {
     for (const f of recent) dedupRecent.set(f.url, f);
     const uniqueRecent = [...dedupRecent.values()];
     totalScanned += uniqueRecent.length;
-
     const hits = uniqueRecent.filter((f) => tokenMatch(f.title, query) || tokenMatch(f.url, query));
     for (const h of hits) allFound.set(h.url, h);
-
     sources.push({
       id: "sebi_filings",
       name: "SEBI Recent Public Issues (DRHP/RHP/Final)",
@@ -182,51 +267,89 @@ export default async function handler(req, res) {
       note: `Scanned ${uniqueRecent.length} latest filings across ${okSections.length}/3 sections.`,
     });
   } else {
-    sources.push({
-      id: "sebi_filings",
-      name: "SEBI Recent Public Issues",
-      status: "Unavailable",
-      scannedCount: 0,
-      matchCount: 0,
-      note: sebiDrhp.error || "SEBI listings unreachable",
-    });
+    sources.push({ id: "sebi_filings", name: "SEBI Recent Public Issues", status: "Unavailable", scannedCount: 0, matchCount: 0, note: sebiDrhp.error || "Unreachable" });
   }
 
   const matches = [...allFound.values()];
+  const detectedName = matches.length > 0 ? cleanCompanyName(matches[0].title) : query;
+  const slug = toSlug(detectedName);
 
-  // 3. Enrich top match by fetching its SEBI filing page to extract the direct PDF link
-  let primaryCompany = null;
-  if (matches.length > 0) {
-    const top = matches[0];
-    let pdfUrl = null;
-    const detail = await safeFetch(top.url);
-    if (detail.ok) {
-      pdfUrl = extractPdfFromDetailPage(detail.text);
+  // Parallel enrichment: SEBI PDF detail page + Secondary IPO tracker (ipomaster.net)
+  const [detailRes, secondaryRes] = await Promise.all([
+    matches.length > 0 ? safeFetch(matches[0].url) : Promise.resolve({ ok: false }),
+    slug ? safeFetch(`https://ipomaster.net/ipos/${slug}-ipo`) : Promise.resolve({ ok: false }),
+  ]);
+
+  let secondaryData = null;
+  if (secondaryRes.ok) {
+    const parsed = parseSecondaryIpoPage(secondaryRes.text, secondaryRes.finalUrl || `https://ipomaster.net/ipos/${slug}-ipo`);
+    if (parsed.finalPrice || parsed.totalIssueCr || parsed.financials.length > 0) {
+      secondaryData = parsed;
+      sources.push({
+        id: "secondary_tracker",
+        name: "Secondary IPO Tracker (IPOMaster)",
+        status: "Verified",
+        scannedCount: 1,
+        matchCount: 1,
+        note: `Extracted price band (${parsed.priceBand || "N/A"}), lot size (${parsed.lotSize || "N/A"}), and ${parsed.financials.length} financial periods.`,
+      });
+    } else {
+      sources.push({
+        id: "secondary_tracker",
+        name: "Secondary IPO Tracker (IPOMaster)",
+        status: "Unavailable",
+        scannedCount: 1,
+        matchCount: 0,
+        note: "Page found but price band/lot size not yet published.",
+      });
     }
+  } else {
+    sources.push({
+      id: "secondary_tracker",
+      name: "Secondary IPO Tracker (IPOMaster)",
+      status: "Unavailable",
+      scannedCount: 0,
+      matchCount: 0,
+      note: `No active IPO tracker page found for slug "${slug}-ipo" (likely DRHP stage or unannounced price band).`,
+    });
+  }
+
+  let primaryCompany = null;
+  if (matches.length > 0 || secondaryData) {
+    const top = matches[0] || null;
     primaryCompany = {
-      legalName: cleanCompanyName(top.title),
+      legalName: detectedName,
       cin: queryIsCin ? query.toUpperCase() : "See RHP/DRHP PDF",
-      stage: top.stage,
-      filingDate: top.publishedDate || "Not listed",
-      filingTitle: top.title,
-      sebiUrl: top.url,
-      pdfUrl,
-      allFilings: matches,
+      stage: top ? top.stage : "Active/Upcoming IPO",
+      filingDate: top ? (top.publishedDate || "Not listed") : "Secondary Tracker",
+      sebiUrl: top ? top.url : null,
+      pdfUrl: detailRes.ok ? extractPdfFromDetailPage(detailRes.text) : null,
+      secondaryUrl: secondaryData ? secondaryData.sourceUrl : null,
+      priceBand: secondaryData ? secondaryData.priceBand : null,
+      finalPrice: secondaryData ? secondaryData.finalPrice : null,
+      lotSize: secondaryData ? secondaryData.lotSize : null,
+      totalIssueCr: secondaryData ? secondaryData.totalIssueCr : null,
+      freshIssueCr: secondaryData ? secondaryData.freshIssueCr : null,
+      ofsCr: secondaryData ? secondaryData.ofsCr : null,
+      openDate: secondaryData ? secondaryData.openDate : null,
+      closeDate: secondaryData ? secondaryData.closeDate : null,
+      listingDate: secondaryData ? secondaryData.listingDate : null,
+      financials: secondaryData ? secondaryData.financials : [],
+      dataProvenance: secondaryData
+        ? "SEBI Primary Filing + Secondary Tracker (IPOMaster) for Price/Lot/Financials"
+        : "SEBI Primary Filing Only (Price/Lot/Financials not yet announced)",
     };
   }
 
   res.setHeader("Cache-Control", "s-maxage=900, stale-while-revalidate=3600");
   return res.status(200).json({
     query,
-    queryType: queryIsCin ? "CIN" : "NAME_OR_ID",
     retrievedAtUtc: new Date().toISOString(),
     durationMs: Date.now() - startedAt,
     totalScanned,
-    matchCount: matches.length,
+    matchCount: matches.length + (secondaryData ? 1 : 0),
     sources,
     matches,
     primaryCompany,
-    disclaimer:
-      "SEBI public issue listings provide verified filing metadata and official PDF links. Price band, lot size, and financial tables are only populated when verified data is imported.",
   });
 }
